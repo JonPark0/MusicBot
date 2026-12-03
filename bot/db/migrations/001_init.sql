@@ -1,6 +1,6 @@
--- Discord Bot Database Schema
--- Created: 2025-11-15
--- Modified: 2025-12-03 - Removed translation and TTS features
+-- MusicBot schema (first migration, DB 규칙 v1 / docker_dev_conventions).
+-- Every statement is idempotent: production databases created from the old
+-- database/init.sql already have these objects, and this file passes over them.
 
 -- Enable UUID extension
 CREATE EXTENSION IF NOT EXISTS "uuid-ossp";
@@ -85,17 +85,17 @@ CREATE TABLE IF NOT EXISTS guild_config (
 -- ============================================
 
 -- Music indexes
-CREATE INDEX idx_music_channels_guild ON music_channels(guild_id);
-CREATE INDEX idx_music_channels_channel ON music_channels(channel_id);
-CREATE INDEX idx_music_channels_lookup ON music_channels(guild_id, channel_id, enabled);
-CREATE INDEX idx_music_history_guild ON music_history(guild_id);
-CREATE INDEX idx_music_history_user ON music_history(user_id);
-CREATE INDEX idx_music_history_played_at ON music_history(played_at DESC);
-CREATE INDEX idx_music_history_platform ON music_history(platform);
+CREATE INDEX IF NOT EXISTS idx_music_channels_guild ON music_channels(guild_id);
+CREATE INDEX IF NOT EXISTS idx_music_channels_channel ON music_channels(channel_id);
+CREATE INDEX IF NOT EXISTS idx_music_channels_lookup ON music_channels(guild_id, channel_id, enabled);
+CREATE INDEX IF NOT EXISTS idx_music_history_guild ON music_history(guild_id);
+CREATE INDEX IF NOT EXISTS idx_music_history_user ON music_history(user_id);
+CREATE INDEX IF NOT EXISTS idx_music_history_played_at ON music_history(played_at DESC);
+CREATE INDEX IF NOT EXISTS idx_music_history_platform ON music_history(platform);
 
 -- Permission indexes
-CREATE INDEX idx_command_permissions_guild ON command_permissions(guild_id);
-CREATE INDEX idx_command_permissions_lookup ON command_permissions(guild_id, command_name);
+CREATE INDEX IF NOT EXISTS idx_command_permissions_guild ON command_permissions(guild_id);
+CREATE INDEX IF NOT EXISTS idx_command_permissions_lookup ON command_permissions(guild_id, command_name);
 
 -- ============================================
 -- Functions & Triggers
@@ -111,7 +111,7 @@ END;
 $$ language 'plpgsql';
 
 -- Apply trigger to tables with updated_at
-CREATE TRIGGER update_guild_config_updated_at BEFORE UPDATE ON guild_config
+CREATE OR REPLACE TRIGGER update_guild_config_updated_at BEFORE UPDATE ON guild_config
     FOR EACH ROW EXECUTE FUNCTION update_updated_at_column();
 
 -- ============================================

@@ -1,6 +1,7 @@
 import { Pool, type QueryResult } from 'pg';
 import { config } from '../config/constants.ts';
 import { logger } from '../utils/logger.ts';
+import { runMigrations } from './migrate.ts';
 
 class Database {
   private pool: Pool;
@@ -40,6 +41,21 @@ class Database {
   async close() {
     await this.pool.end();
     logger.info('Database pool closed');
+  }
+
+  /** Apply pending db/migrations, retrying while Postgres is still starting. */
+  async migrate(): Promise<void> {
+    for (let attempt = 1; ; attempt++) {
+      try {
+        const applied = await runMigrations(this.pool);
+        logger.info(applied.length ? `Database migrations applied: ${applied.join(', ')}` : 'Database schema up to date');
+        return;
+      } catch (error) {
+        if (attempt >= 10) throw error;
+        logger.warn(`Database not ready (${(error as Error).message}), retrying in 3 s`);
+        await new Promise((resolve) => setTimeout(resolve, 3000));
+      }
+    }
   }
 
   // Health check
