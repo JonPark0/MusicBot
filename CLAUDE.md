@@ -38,7 +38,7 @@ All services communicate via internal Docker network. No ports exposed to host b
    - Interaction handler in [bot/src/handlers/interactionHandler.ts](bot/src/handlers/interactionHandler.ts)
    - Permission middleware in [bot/src/middleware/permissions.ts](bot/src/middleware/permissions.ts)
 
-3. **Database Schema** ([database/init.sql](database/init.sql))
+3. **Database Schema** ([bot/db/migrations/](bot/db/migrations/), applied by [migrate.ts](bot/src/database/migrate.ts) on startup)
    - Music-related tables: music_channels, music_history, user_playlists, playlist_tracks
    - Guild-specific configurations with triggers for `updated_at` timestamps
    - Performance indexes on frequent lookup patterns (guild_id, channel_id, enabled)
@@ -96,10 +96,10 @@ it is only used for `npm run dev`. That requires source that Node can run as-is 
 
 ```bash
 # Connect to PostgreSQL
-docker compose exec postgres psql -U postgres -d discord_bot
+docker compose exec db sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB"'
 
 # Run manual query
-docker compose exec postgres psql -U postgres -d discord_bot \
+docker compose exec db sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB"' \
   -c "SELECT * FROM music_channels;"
 
 ```
@@ -132,7 +132,7 @@ docker compose logs -f lavalink
    - `YOUTUBE_CIPHER_URL`, `YOUTUBE_CIPHER_PASSWORD` - yt-cipher server for Lavalink's YouTube plugin (defaults to the public instance; passed to the `lavalink` container, not the bot)
 
 3. **Service URLs** (Docker internal by default):
-   - `DATABASE_URL` - PostgreSQL connection string
+   - `DATABASE_URL` - built by docker-compose.yml from `POSTGRES_USER` / `POSTGRES_PASSWORD` / `POSTGRES_DB`; set it in `.env` only for `npm run dev`
    - `LAVALINK_HOST`, `LAVALINK_PORT`, `LAVALINK_PASSWORD`
 
 ### Discord Developer Portal Requirements
@@ -198,7 +198,7 @@ docker compose exec discord-bot pgrep -f 'node dist/index.js'
 curl -H "Authorization: youshallnotpass" http://localhost:2333/version
 
 # PostgreSQL health
-docker compose exec postgres pg_isready -U postgres -d discord_bot
+docker compose exec db sh -c 'pg_isready -U "$POSTGRES_USER" -d "$POSTGRES_DB"'
 ```
 
 ## Common Development Tasks
@@ -213,16 +213,17 @@ docker compose exec postgres pg_isready -U postgres -d discord_bot
 
 ### Modifying Database Schema
 
-1. Edit `database/init.sql` with new schema changes
-2. For existing deployments:
-   ```bash
-   # Connect to database
-   docker compose exec postgres psql -U postgres -d discord_bot
+1. Add `bot/db/migrations/NNN_name.sql` (next number). Never edit a migration that is already merged.
+2. The bot applies pending files on startup (`schema_migrations` records them), on new and existing databases alike.
+3. Write statements so they are safe to run once on any deployment (`IF NOT EXISTS` where possible).
 
-   # Run migration SQL manually
-   ALTER TABLE ...
-   ```
-3. For new deployments: Schema applies automatically on first startup
+## Shared Rules
+
+- DB: follows [docker_dev_conventions / DB 규칙 v1](https://github.com/JonPark0/docker_dev_conventions/blob/main/docs/database.md).
+  Exceptions: migrations live in `bot/db/migrations` (the app's root, the image build context);
+  postgres runs with reduced memory settings for the arm64 server.
+- Check that document before changing the compose `db` service, `.env` variables, migrations or backups.
+- Backups are not in this repo: the server's `~/site-backup/backup.sh` (`sites.conf` line `musicbot|musicbot-db|`) sends daily dumps to R2.
 
 ## Important Warnings
 

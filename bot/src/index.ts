@@ -173,6 +173,8 @@ class DiscordBot {
 
   async start() {
     try {
+      // Schema first: the handlers assume the tables exist
+      await db.migrate();
       // Login to Discord
       await this.client.login(config.discord.token);
     } catch (error) {
